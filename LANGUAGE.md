@@ -1,173 +1,104 @@
-# Veld 0.1.0 — language specification
+# Veld 0.2 — AI quick reference
 
-Veld is an experimental AI-first game language. It compiles a `.veld` file into a standalone HTML game. The implementation is normative: do not invent API calls. Core expressions and control flow are JavaScript (ES2022); Veld adds explicit game declarations, lifecycle events, state, tests and game primitives. It is not a Godot wrapper, and it does not contain game-specific rules for chess, minesweeper or other board games.
+Veld is a declarative game language. The engine implements reusable rule systems, UI, controls, animation and automatic checks. Use only documented directives. No dependencies besides Node.js 18+ and a modern browser. This version exports standalone HTML only. It is not a native executable compiler. No network access is needed.
 
-## 1. Running and validating
+## 1. Start here
 
-Requires Node.js 18+ and a modern desktop browser. No npm install, internet, CDN, or asset downloads are required. Extract the package and open a terminal in its directory.
+Every new declarative file starts with `veld 0.2` and `game "Title"`. Each directive occupies one line. Quotes are JSON strings; use them for titles and other tokens containing spaces. `//` comments must occupy their own lines. Commands and enum names are case-sensitive. All numbers are decimal; 3D vectors use commas with no spaces. Unknown and incompatible directives are rejected. Unmarked files use the original Veld 0.1 grammar in LEGACY.md.
 
 ```sh
-node veld.js check mygame.veld
-node veld.js test mygame.veld
-node veld.js build mygame.veld mygame.html
+node veld.js check game.veld
+node veld.js test game.veld
+node veld.js build game.veld game.html
 ```
 
-Open `mygame.html` in a browser (or serve its directory with a local static server). `check` checks syntax, not semantics or runtime errors; `test` executes registered tests independently with deterministic random state. `build` writes one self-contained HTML file. Source is trusted executable code, not sandboxed. Do not test untrusted generated code without reviewing it or isolating it. No native executable export yet.
+Check validates syntax and configuration, not all behavior. Test runs built-in assertions and any custom tests. Build emits one HTML file. Open it directly in a browser. Source with custom scripts is trusted executable JS, not a sandbox: review or isolate untrusted input.
 
-## 2. Source grammar
+## 2. Common commands
 
-Exactly one `game` declaration is required; `screen` and `mode` are optional. Top-level declarations occupy their own lines. `fn`, `on`, and `test` open with `{` at end of the declaration line and close with a line containing only `}`. State expressions must fit one line. Use `//` for line comments; block comments are supported only inside code bodies. No top-level executable statements except state initializers. No template literals or regular expression literals (use `RegExp` if necessary). No imports, modules, external libraries or asynchronous lifecycle handlers. Use ASCII identifiers and Unicode in strings. Do not shadow built-in API names.
-
-```text
-game "Title"                  // write without the trailing comment
-screen 640 480                // integer logical pixels 64..4096; default 640 640
-mode 2d                       // 2d or 3d; default 2d
-state name = expression       // mutable game-wide variable, initialized in source order
-fn name(parameters) {
-    // JavaScript statements
-}
-on start {
-    // runs once after state initialization
-}
-on update(dt) {
-    // each animation frame, before draw; dt in seconds, clamped to 0.05
-}
-on draw {
-    // draw the current game state
-}
-on click(x,y,button) {
-    // pointer down, logical pixels, button 0 left / 1 middle / 2 right
-}
-on keydown(k) {
-    // normalized lowercase key string, once per press
-}
-on keyup(k) {
-    // normalized key string
-}
-on pointermove(x,y) {
-    // pointer position in logical pixels
-}
-test "Description" {
-    // assertions run with a fresh game state and start event
-}
-```
-
-The comments after `game`, `screen`, and `mode` in the grammar above are explanatory only; these three directives must not have trailing comments. `on` accepts zero or more ordinary JS parameters. Event parameter names are not reserved. Multiple handlers for an event run in declaration order. Event arguments are positional. No event automatically resets state: write a reset function. `on draw` is for rendering; use `on update` and input handlers for state changes. No fixed timestep. Use `let`, `const`, `if`, `else`, `for`, `while`, `return`, arrays, objects, maps, sets, arithmetic, `===`, `&&`, `||`, arrow functions, destructuring, standard `Math`, and standard JS collection methods in code bodies. `state board = matrix(3,3)` creates a game-wide variable; do not use `state` inside a function. Functions are hoisted, state values are not.
-
-Minimal example (not a benchmark game):
-
-```veld
-game "Click counter"
-screen 360 260
-state clicks = 0
-on click(x,y,button) {
-    if(button===0)clicks++;
-}
-on draw {
-    clear('#151b28');
-    text(clicks,W/2,H/2,48,'#ffffff','center');
-}
-test "Click increments count" {
-    emit('click',20,20,0);
-    assert(clicks===1);
-}
-```
-
-## 3. Universal API (complete public 0.1 surface)
-
-### State, math, collections
-
-| Name | Arguments and result |
+| Directive | Meaning |
 |---|---|
-| `W`, `H` | Logical screen width and height (numbers). |
-| `seed(n)` | Set unsigned 32-bit pseudorandom seed. Browser starts with a random seed; headless tests start with seed 1. |
-| `random()` | Number in [0,1). |
-| `int(a,b)` | Random integer in inclusive bounds. |
-| `shuffle(array)` | New shuffled array; original unchanged. |
-| `matrix(w,h,value=null)` | `h` rows of `w` cells; access as `m[y][x]`. Value cloned per cell; callback `(x,y)` may generate a value. |
-| `inside(x,y,w,h)` | True for integer coordinates within grid bounds. |
-| `neighbors(x,y,w,h,diagonal=true)` | Array of `[x,y]` in bounds, excludes origin; diagonal=false means four neighbors. |
-| `flood(x,y,w,h,can,visit,diagonal=false)` | Graph traversal. Calls `can(x,y)`; only visits and expands accepted cells, then calls `visit(x,y)`. Each cell considered once. To reveal a numbered border around an empty region, visit those border cells separately or use your own queue. |
-| `runs(board,n,empty=null)` | First matching value in a horizontal, vertical or diagonal run of n identical cells; returns empty if none. Rectangular matrix. |
-| `clamp(v,a,b)` | Numeric clamp. |
-| `distance(a,b)` | Euclidean distance for equally sized arrays. |
-| `now()` | Game-loop elapsed seconds, not wall clock. Headless tests do not advance time automatically. |
+| `veld 0.2` | Required first non-comment line for the new grammar. |
+| `game "Title"` | Required name, 1–80 characters. |
+| `screen WIDTH HEIGHT` | Optional logical pixels, 320–1920 each; default 640 700. For two grids use a wide screen. |
+| `lang en` or `lang ru` | Default en. Built-in UI localization. |
+| `theme dark` / `light` / `ocean` | Board games only, default dark. |
+| `board WxH` | Grid 2–20 cells in each dimension, default 3x3. `x` is literal. |
+| `ui ITEM ITEM ...` | Overrides default widgets. Rule-specific allowed items below. Omit to get standard controls. |
+| `script` | Optional last declarative directive. Everything below uses Veld 0.1 state/fn/on/test grammar, without game/screen/mode headers. |
 
-### Rendering (Canvas 2D, or 3D HUD overlay)
+Select exactly one of the following rule systems or a 3D world. Rule systems are not named games: the same alignment rules can be combined with different sizes, player marks, gravity and difficulty; reveal and fleet rules are configurable. You cannot combine two rule systems on one board in 0.2. For wholly custom mechanics use legacy mode or write a script extension.
 
-Coordinates start at top-left; +x right, +y down. Color strings: CSS colors for 2D; use six-digit `#RRGGBB` for portable 3D colors. Draw in order, no automatic 2D clearing. In 3D the HUD is cleared each frame before `draw`.
+## 3. Alignment rule (two alternating players)
 
-| Function | Behavior |
+| Directive | Meaning |
 |---|---|
-| `clear(color='#111827')` | Fill background; in 3D sets sky color and clears HUD. |
-| `rect(x,y,w,h,color)` | Filled rectangle. |
-| `circle(x,y,r,color)` | Filled circle. |
-| `line(x1,y1,x2,y2,color='#fff',width=1)` | Line. |
-| `text(value,x,y,size=20,color='#fff',align='left')` | Text centered vertically at y; horizontal alignment left/center/right. |
-| `grid(x,y,cols,rows,size,gap=0)` | Grid descriptor, not a drawn object. |
-| `hit(g,x,y)` | `[column,row]` or null for outside/gaps. |
-| `tile(g,x,y,color,value='',ink='#fff')` | Draw one cell plus centered text. |
+| `rule connect N` | Win by N consecutive marks horizontally, vertically or diagonally; N from 2 to max(board dimensions). Full board without win = draw. |
+| `players A B` | Two distinct marks, each at most 3 characters. Default X O. X and O have vector-rendered symbols, others are text. |
+| `gravity on` / `off` | With gravity, click any cell in a column to drop a mark into lowest empty cell. Default off. |
+| `modes local bot` | Select one or both modes, first is default. Two modes show switch buttons. Default local. Bot is always the second player. |
+| `bot minimax` / `tactical` | Minimax is exact, limited to <=9 total cells; tactical tries a win, blocks an immediate threat, otherwise chooses randomly. Default tactical. |
+| `animate MILLISECONDS` | Mark appearance duration 0–2000; default 250. |
+| `highlight on` / `off` | Highlights winning cells, default on. |
+| `ui status score restart` | All three are enabled by default. Score persists across rounds, not across page reloads. |
 
-The engine has no built-in chess rules, ships, mines, inventory or buttons. Make a button by drawing a rectangle and text, then check the click coordinates. For board games use `matrix`, `grid`, `hit`, and `tile`.
+The runtime rejects occupied or invalid moves, alternates turns, checks win/draw, updates scores, blocks terminal moves, animates marks, offers mode selection and restarts. If `gravity on`, a column remains playable until full. Left click plays; R restarts when restart widget enabled.
 
-### 3D scene and physics
+## 4. Hidden-field reveal rule
 
-Use `mode 3d`. Right-handed coordinates: X right, Y up, camera yaw=0 faces -Z. Angles in radians except `fov` in degrees. Units arbitrary, convention meters. Default camera `[0,2,5]`. A model uses its center position, full size (not half extent) and Euler rotation `[pitch,yaw,roll]`. AABB collisions and ray tests ignore rotation and exact sphere geometry. 3D renderer has fixed directional diffuse lighting and ambient light. WebGL path has a depth buffer; software fallback uses sorted polygons and can show occlusion artifacts.
-
-| Function | Behavior |
+| Directive | Meaning |
 |---|---|
-| `spawn(id,options={})` | Create entity, unique string id, return mutable object. Defaults: `shape:'box'`, `pos:[0,0,0]`, `size:[1,1,1]`, `color:'#ffffff'`, `rotation:[0,0,0]`, `solid:false`. Supported shapes `box`,`sphere`; `visible:false` hides it. Positive sizes only. |
-| `entity(id)` | Get live entity object or throw. Change fields directly, e.g. `entity('cube').rotation[1]+=dt`. |
-| `entities()` | New array containing live entity references. |
-| `remove(id)` | Delete entity; boolean result. |
-| `camera(options={})` | Update camera, returns live camera object. Fields `pos`, `yaw`, `pitch`, `fov`. `camera({})` gets current camera. |
-| `move(id,delta,collide=true)` | Move by XYZ delta in axis-separated steps; blocks overlap with other solid entities. Returns current position. `false` ignores collisions. No pushing or rigidbody interactions. |
-| `grounded(id)` | Approximate downward ground probe (0.11 units). |
-| `body(id,dt,gravity=9.81)` | Integrate entity `velocity:[vx,vy,vz]` and gravity; collision stops blocked velocity components. Call once per update, not twice. |
-| `jump(id,speed=5)` | Set upward velocity if grounded; returns boolean. |
-| `fps(id,dt,speed=4,sensitivity=.002)` | WASD horizontal movement, mouse look using locked pointer, camera follows entity at eye height. Does not apply gravity; call `body` independently. |
-| `forward()` | Normalized vector in the camera's viewing direction. |
-| `raycast(origin,dir,max=100,ignore=[])` | Nearest visible entity AABB intersected by ray, or null; returns `{id,distance,point}`. Ignore is array of entity IDs. |
+| `rule reveal N` | Randomly hide N hazards; win by opening every safe cell, lose by opening a hazard. |
+| `safe cell` / `area` | First click is always safe. Area also excludes its adjacent cells. Default cell. |
+| `neighbors 4` / `8` | Orthogonal or orthogonal+diagonal adjacency, default 8. Controls counts, area safety and expansion. |
+| `expand on` / `off` | Automatically reveal zero-neighbor regions and numbered borders, default on. |
+| `flag on` / `off` | Right-click flags, capped at number of hazards; flags block reveal. Default on. |
+| `ui status timer counter restart` | These four widgets default on. Counter = hazards minus flags. Timer starts on first reveal. |
 
-Input:
-- `key(k)` returns true if held; use `'w'`, `'arrowup'`, `' '` for space.
-- `mouse()` returns `{x,y,dx,dy}`; deltas are accumulated from pointer lock until update completes.
-- `pointer()` requests pointer lock; call directly from a user click. Escape releases lock in browser.
-- `stop()` stops the animation loop. Use a result state instead when restart is required.
+Choose a board large enough for hazards plus excluded first-click cells. The parser uses a conservative area-size check even for 4-neighbor mode. Left click reveals, right click toggles flag; R restarts.
 
-Minimal 3D code:
+## 5. Hidden fleet rule
 
-```veld
-game "3D movement"
-mode 3d
-screen 800 500
-on start {
-    clear('#9db9d0');
-    spawn('ground',{pos:[0,-.5,0],size:[20,1,20],color:'#779966',solid:true});
-    spawn('player',{pos:[0,.9,4],size:[.6,1.8,.6],visible:false});
-    spawn('cube',{pos:[0,.5,-2],color:'#e0a030',solid:true});
-}
-on click(x,y,button) {
-    if(button===0)pointer();
-}
-on update(dt) {
-    if(key(' '))jump('player');
-    body('player',dt);
-    fps('player',dt);
-}
-on draw {
-    text('WASD / Space / click to look',W/2,20,16,'#fff','center');
-}
-```
+| Directive | Meaning |
+|---|---|
+| `rule fleet L1 L2 ...` | Configure 1–30 straight ship lengths, from 1 to 20. Two matching fleets generated automatically. |
+| `touching on` / `off` | Allow ships to touch (including diagonals); default off. |
+| `extra_turn on` / `off` | A hit keeps the turn; default on. A miss passes to opponent. |
+| `ui status restart` | Both default on. |
 
-### Testing
+Player versus computer only, random legal computer shots. Left board shows own fleet, right board is target grid. Repeated shots rejected. Win when all opponent ship cells hit; lose when own ship cells hit. No manual fleet placement or targeting AI beyond random shots yet. Dense or impossible fleet arrangements may fail bounded generation (120 attempts); use a bigger board or fewer ships.
 
-`assert(condition,message='Assertion failed')` throws if false. `emit(event,...args)` calls registered event handlers synchronously. `on(name,callback)` and `test(name,callback)` are the low-level registration functions used by the compiler; prefer top-level declarations. Tests have no canvas, no DOM, no actual keyboard or pointer state and no automatic update/draw loop. Simulate clicks with `emit('click',x,y,0)`, update with `emit('update',.016)`. Calling `emit('keydown',...)` does not alter the held-key set; test movement with direct calls to `move`. Test assertions should cover game invariants, boundary conditions, illegal actions, terminal states and restart. Each registered test gets a fresh instance and `start` event. Test code is included in built HTML but not automatically executed there.
+## 6. Declarative 3D world
 
-## 4. Error handling and compatibility
+Use `world 3d` instead of any board rule. Coordinates X right, Y up, camera looks toward -Z. `pos` is center, `size` is full XYZ extent. Six-digit colors only. Floor top Y=0. Max 200 objects; no textures, imported meshes, shadows, advanced lighting, network or sound. Geometry box/sphere only. `scatter` creates boxes, not realistic trees; positions deterministic, may overlap. AABB collision approximation, including for spheres. Add actual walls and objects with directives. Keep scenes small.
 
-- The compiler reports malformed top-level declarations, unbalanced braces, duplicate headers, and JavaScript syntax errors. Undefined functions and bad arguments generally fail at runtime; not a static type checker.
-- Keep each top-level closing brace on a separate line. No single-line top-level `fn`, `on`, or `test` blocks. Inner blocks may be one-line.
-- Use ordinary JS strings (no backticks), use `+` for concatenation. No multiline state declarations. Declare state dependencies in order. Avoid reserved built-in names.
-- `screen` is logical resolution, displayed scaled to fit the viewport. Inputs are mapped back to logical coordinates.
-- Current limitations: browser-only output, no audio API, asset import, skeletal animation, multiplayer, persistent saves, pathfinding, custom shaders, shadows, material textures or full rigidbody physics. 3D scenes should stay small. No claim of outperforming Godot or Unity. This is a working alpha and a foundation for further language/runtime work.
+| Directive | Meaning |
+|---|---|
+| `world 3d` | 3D mode. |
+| `sky #RRGGBB` | Background color; default #819eb8. |
+| `floor WIDTH DEPTH COLOR` | One solid floor centered at origin; dimensions 1–500. |
+| `box ID X,Y,Z SX,SY,SZ COLOR solid` | Rectangular object. Last token solid or ghost. Unique ASCII ID. |
+| `sphere ID X,Y,Z SX,SY,SZ COLOR ghost` | Sphere/ellipsoid, last token solid or ghost. |
+| `scatter PREFIX COUNT SPAN SX,SY,SZ COLOR` | 1–100 solid boxes, spread on square SPAN (2–200), auto IDs PREFIX0 etc. |
+| `player fps X,Y,Z SPEED` | First-person player, WASD, mouse look on click, space jump, Shift sprint. Speed 0.1–20, spawn center around Y=0.9 on floor. |
+| `pickup ID X,Y,Z SX,SY,SZ COLOR` | Non-solid collectible sphere, removed on proximity to player. |
+| `goal collect` | Win after collecting all pickups. Requires player and at least one pickup. |
+
+`lang` and `screen` also work in 3D. Do not use `theme`, `board` or `ui` in a world. Optional script can add custom HUD, entities and logic. Escape releases pointer lock. No declarative restart for 3D; reload page. WebGL with software fallback. The browser environment determines renderer availability.
+
+## 7. Custom logic: script extension
+
+The `script` marker ends the declarative portion. Use `state`, `fn`, `on`, `test` from LEGACY.md. Standard events execute before your handlers, so `on draw` can add overlays. Use `api.model` to read the active model and call its methods. Do not mutate internal fields unless you deliberately manage invariants yourself. Existing legacy API is unchanged except two extra drawing functions and negative circle radii are clamped to zero.
+
+- Alignment model: `board` flat row-major array (null/0/1), `w`, `h`, `turn` (0/1), `result` (null/0/1/"draw"), `score` [first,second,draw], `win` (indices), `mode`, `play(index)` returns boolean, `legal()` returns target indices, `reset()`, `bot()` plays second player if it's their turn. `find(boardArray)` returns winning indices or null.
+- Reveal model: `hidden`, `open`, `flags` flat boolean arrays, `w`, `h`, `started`, `result` null/"win"/"loss", `time`, `reveal(index)`, `flag(index)`, `number(index)`, `reset()`. Actions return boolean.
+- Fleet model: `own`, `enemy` flat ship ID arrays (0 water), `incoming`, `outgoing` shot booleans, `w`, `h`, `result` null/"win"/"loss", `fire(index)` returns boolean, `reset()`, `generate()` returns a new fleet.
+- World model: `kind`, `collected`, `total`, `result`; use `entity('$player')` for player and legacy 3D functions. No `reset()` on world model.
+- Index conversion: `i = y * w + x`; x = i % w; y = Math.floor(i / w).
+- Additional 2D drawing primitives: `round(x,y,w,h,radius,color)` and `ring(x,y,radius,color,width=1)`.
+
+For a custom game with no supported rule, omit the version line and use original grammar: `game`, `screen`, `mode`, `state`, `fn`, `on`, `test`. It is still supported by the same CLI. Full standard chess needs custom movement rules in this version; no built-in chess module. See LEGACY.md for primitives and scripting.
+
+## 8. Testing and submission
+
+The declarative system automatically tests essential rule invariants, independent of explicit `test` blocks. It does not certify everything about your game or visual design. You may add custom tests in the script section. Test browser interaction separately if possible. If no terminal is available, write the `.veld` source only and do not claim that it was run. Avoid rewriting the runtime, embedding raw HTML or inventing commands. Keep source short through reusable rule components, not by compressing many JS statements on one line.
