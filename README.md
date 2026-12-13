@@ -1,11 +1,12 @@
-# Veld 0.4 Alpha
+# Veld 0.5 — development build 3 (not a release)
 
-AI-first experimental game language. New declarative orthographic 3D arena supports seeded cities, procedural props, safe placement, player/bot agents, collection, growth, competition, camera, timed rounds and UI. Old 2D, board and legacy 3D modes remain compatible. Node.js 18+ and modern browser; no npm packages. Web output only.
+Experimental AI-first game language. Start with SCENE.md. Previous board, 2D, arena and legacy systems are preserved. Node.js 18+ and modern browser; no external dependencies.
 
-Read ARENA.md for the new mode, LANGUAGE.md for 2D, BOARD.md for board and legacy 3D, LEGACY.md for scripting. The arena uses software-projected 3D geometry, not a full physics or WebGL engine. See documented limits.
+    node veld.js test examples/city.veld
+    node veld.js build examples/city.veld build/city.html
+    node veld.js build examples/rig.veld build/rig.html
+    node tests/dev3.js
 
-    node veld.js check game.veld
-    node veld.js test game.veld
-    node veld.js build game.veld game.html
+New in dev3: seeded raster surface textures, improved projected shadows, polygonal vegetation, lazy render geometry buffers and eviction, indexed collision, smoother arcade steering and car separation, generic CPU weighted hierarchical skinning. Includes playable city, mission and rig samples. See tests/results-dev3.txt and tests/browser-rig-results.txt for executed checks. Browser testing exercised Canvas; WebGL context creation was unavailable. No imported third-party art.
 
-Full edition contains examples and test files. AI kit contains only the engine and references, not benchmark solutions. Compiler is not a sandbox; review or isolate third-party scripts.
+This build is **not** GTA III parity. 60 FPS, hardware GPU verification, complete world streaming, advanced traffic, full vehicle physics, shadow maps, authored high-detail models and complete animation pipeline remain unverified or absent. Texturing and shadows in the Canvas path are approximations. Compiler executes scripts; isolate untrusted code.
