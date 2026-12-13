@@ -1,104 +1,54 @@
-# Veld 0.2 — AI quick reference
+# Veld 0.3 — quick reference
 
-Veld is a declarative game language. The engine implements reusable rule systems, UI, controls, animation and automatic checks. Use only documented directives. No dependencies besides Node.js 18+ and a modern browser. This version exports standalone HTML only. It is not a native executable compiler. No network access is needed.
+AI-first declarative game language. Node.js 18+; no npm packages. Standalone HTML output. Do not read engine internals unless debugging the engine itself. Use only documented commands. Default to high-level declarations; use `script` only for unique behavior.
 
-## 1. Start here
+## Start and build
 
-Every new declarative file starts with `veld 0.2` and `game "Title"`. Each directive occupies one line. Quotes are JSON strings; use them for titles and other tokens containing spaces. `//` comments must occupy their own lines. Commands and enum names are case-sensitive. All numbers are decimal; 3D vectors use commas with no spaces. Unknown and incompatible directives are rejected. Unmarked files use the original Veld 0.1 grammar in LEGACY.md.
+First non-comment line: `veld 0.3`. Second: `game "Title"`. Each directive occupies one line. `//` comments on their own lines. Strings in double quotes use JSON escaping. Coordinates and sizes are logical pixels, x right, y down. `node veld.js check game.veld` validates syntax and spawn placement. `node veld.js test game.veld` runs automated checks. `node veld.js build game.veld game.html` emits HTML. No native export yet.
 
-```sh
-node veld.js check game.veld
-node veld.js test game.veld
-node veld.js build game.veld game.html
-```
+Choose `world 2d platformer` or `world 2d topdown` for the new simulation. The same entities, collision, scoring and goals work in both views. For board games and 3D use BOARD.md (0.2 grammar; 0.3 header also accepted). For unmarked legacy source and script blocks see LEGACY.md. There is no built-in named Mario or other complete game template.
 
-Check validates syntax and configuration, not all behavior. Test runs built-in assertions and any custom tests. Build emits one HTML file. Open it directly in a browser. Source with custom scripts is trusted executable JS, not a sandbox: review or isolate untrusted input.
+## 2D world directives
 
-## 2. Common commands
+Only game and world are required. All other settings have defaults. Each directive can occur once except solid, actor, hazard (repeat with unique IDs). Numbers are decimal; brackets in the table describe parameters, not literal syntax.
 
-| Directive | Meaning |
+| Syntax | Meaning / defaults |
 |---|---|
-| `veld 0.2` | Required first non-comment line for the new grammar. |
-| `game "Title"` | Required name, 1–80 characters. |
-| `screen WIDTH HEIGHT` | Optional logical pixels, 320–1920 each; default 640 700. For two grids use a wide screen. |
-| `lang en` or `lang ru` | Default en. Built-in UI localization. |
-| `theme dark` / `light` / `ocean` | Board games only, default dark. |
-| `board WxH` | Grid 2–20 cells in each dimension, default 3x3. `x` is literal. |
-| `ui ITEM ITEM ...` | Overrides default widgets. Rule-specific allowed items below. Omit to get standard controls. |
-| `script` | Optional last declarative directive. Everything below uses Veld 0.1 state/fn/on/test grammar, without game/screen/mode headers. |
+| `game "Title"` | 1–80 characters |
+| `world 2d platformer` | Side view, jump and gravity |
+| `world 2d topdown` | Four-direction movement, no gravity |
+| `screen WIDTH HEIGHT` | Default 960 540; width 480..1600, height 360..900 |
+| `terrain LENGTH GAPS` | Horizontal world length 480..12000 (>= screen width), default 3600; gap count 0..16, default 0. Side-view gaps 72 px wide; topdown must have zero gaps. |
+| `platforms COUNT` | 0..50, default 0. Generates raised brick platforms in side view or stone obstacles in topdown. Keep spacing >=120 px. |
+| `seed INTEGER` | Reproducible level generation; default 1, range 0..4294967295 |
+| `player SPEED JUMP LIVES` | Default 270 680 3; speed 100..600 px/s, jump impulse 350..1000 px/s (ignored in topdown), lives 1..20 |
+| `gravity ACCEL` | Side view only. Default 1700, range 300..3000 px/s² |
+| `enemies COUNT SPEED RANGE` | Default 0 60 75; count 0..50, speed 0..200 px/s, patrol distance 0..300 px |
+| `collectibles COUNT` | 0..100, default 0, automatically placed coins |
+| `goal reach` | Reach the end flag (default) |
+| `goal collect` | Collect every coin (requires coins) |
+| `goal both` | Collect every coin and reach the flag |
+| `stomp on` / `stomp off` | Default on; side-view downward collision defeats enemy, side contact damages player. Topdown has contact damage only. |
+| `style meadow` / `night` / `desert` | Built-in palettes and pixel sprites; default meadow |
+| `lang en` / `lang ru` | Default en |
+| `solid ID X Y W H STYLE` | Explicit solid rectangle, styles grass, brick, pipe, stone; sizes >=8; inside world |
+| `actor ID enemy X auto` | Enemy auto-spawn on support (side view) or free center lane (topdown) |
+| `actor ID coin X auto` | Coin auto-spawn using same placement system |
+| `actor ID enemy X Y` | Explicit top-left coordinates; must not overlap solids, and must be supported in side view |
+| `actor ID coin X Y` | Explicit coin position; must be outside solids and within world |
+| `hazard ID X Y W H` | Damage region, inside world, cannot overlap player spawn |
+| `script` | Optional last directive; subsequent lines are legacy code |
 
-Select exactly one of the following rule systems or a 3D world. Rule systems are not named games: the same alignment rules can be combined with different sizes, player marks, gravity and difficulty; reveal and fleet rules are configurable. You cannot combine two rule systems on one board in 0.2. For wholly custom mechanics use legacy mode or write a script extension.
+IDs start with a letter, followed by letters, digits, underscores or hyphens. Do not use generated names (`ground0`, `groundEnd`, `platform0`, `wall0`, `enemy0`, `coin0`, `north`, `south`, `east`, `west`, etc.). Ground surface is at screen height minus 72. The player starts at x=48; flag near right end. Enemy/coin placement attempts safe alternatives, or rejects configuration rather than silently placing inside a wall. Generated gaps must have adequate spacing and an estimated jump range of at least 120 px. These guards are not a proof that arbitrary levels are beatable. Custom solids may make a level impossible. Test the actual level.
 
-## 3. Alignment rule (two alternating players)
+### Controls and built-in behavior
 
-| Directive | Meaning |
-|---|---|
-| `rule connect N` | Win by N consecutive marks horizontally, vertically or diagonally; N from 2 to max(board dimensions). Full board without win = draw. |
-| `players A B` | Two distinct marks, each at most 3 characters. Default X O. X and O have vector-rendered symbols, others are text. |
-| `gravity on` / `off` | With gravity, click any cell in a column to drop a mark into lowest empty cell. Default off. |
-| `modes local bot` | Select one or both modes, first is default. Two modes show switch buttons. Default local. Bot is always the second player. |
-| `bot minimax` / `tactical` | Minimax is exact, limited to <=9 total cells; tactical tries a win, blocks an immediate threat, otherwise chooses randomly. Default tactical. |
-| `animate MILLISECONDS` | Mark appearance duration 0–2000; default 250. |
-| `highlight on` / `off` | Highlights winning cells, default on. |
-| `ui status score restart` | All three are enabled by default. Score persists across rounds, not across page reloads. |
+A/D or arrows, Space/W/Up to jump, Shift sprint. Topdown: WASD/arrows; Shift sprint. Enter or click Start, R reset, Escape return to menu. Keyboard only for movement. Fixed 120 Hz simulation, swept axis-aligned solid collisions, grounded checks, edge-aware enemy patrol, stomp bounce, contact damage, 1.25 s invulnerability after respawn, collection, score, camera, pixel animation, menu, HUD, restart and win/loss screens. Falling outside side-view world costs a life even during invulnerability. Defeated enemies and collected items stay removed across a lost life; reset clears them. Coins +100, stomp +200. Camera scrolls horizontally.
 
-The runtime rejects occupied or invalid moves, alternates turns, checks win/draw, updates scores, blocks terminal moves, animates marks, offers mode selection and restarts. If `gravity on`, a column remains playable until full. Left click plays; R restarts when restart widget enabled.
+### Extend with custom scripts
 
-## 4. Hidden-field reveal rule
+A `script` section can register additional legacy events. See LEGACY.md for syntax. In a 2D world `api.model` exposes `player`, `solids`, `coins`, `enemies`, `hazards`, `goal`, `score`, `lives`, `mode`, `cam`, `time`, `reset()`, `hurt()`, `step(dt,input)`, `update(dt,input)`. Input flags are left,right,up,down,jump,run. Mode menu/play/win/lose. Objects use x,y,w,h; coin.taken, enemy.alive. Model updates before user update handlers; custom drawing runs after built-in drawing. Use caution: direct coordinate writes and arbitrary custom scripts bypass physical/spawn safety. Do not override core functions. Tests can assert model state. Built-in test groups check spawn, patrol, reset, deterministic generation; regression suite separately exercises actual movement, jump, stomp, life loss, completion and compatibility.
 
-| Directive | Meaning |
-|---|---|
-| `rule reveal N` | Randomly hide N hazards; win by opening every safe cell, lose by opening a hazard. |
-| `safe cell` / `area` | First click is always safe. Area also excludes its adjacent cells. Default cell. |
-| `neighbors 4` / `8` | Orthogonal or orthogonal+diagonal adjacency, default 8. Controls counts, area safety and expansion. |
-| `expand on` / `off` | Automatically reveal zero-neighbor regions and numbered borders, default on. |
-| `flag on` / `off` | Right-click flags, capped at number of hazards; flags block reveal. Default on. |
-| `ui status timer counter restart` | These four widgets default on. Counter = hazards minus flags. Timer starts on first reveal. |
+## Limits
 
-Choose a board large enough for hazards plus excluded first-click cells. The parser uses a conservative area-size check even for 4-neighbor mode. Left click reveals, right click toggles flag; R restarts.
-
-## 5. Hidden fleet rule
-
-| Directive | Meaning |
-|---|---|
-| `rule fleet L1 L2 ...` | Configure 1–30 straight ship lengths, from 1 to 20. Two matching fleets generated automatically. |
-| `touching on` / `off` | Allow ships to touch (including diagonals); default off. |
-| `extra_turn on` / `off` | A hit keeps the turn; default on. A miss passes to opponent. |
-| `ui status restart` | Both default on. |
-
-Player versus computer only, random legal computer shots. Left board shows own fleet, right board is target grid. Repeated shots rejected. Win when all opponent ship cells hit; lose when own ship cells hit. No manual fleet placement or targeting AI beyond random shots yet. Dense or impossible fleet arrangements may fail bounded generation (120 attempts); use a bigger board or fewer ships.
-
-## 6. Declarative 3D world
-
-Use `world 3d` instead of any board rule. Coordinates X right, Y up, camera looks toward -Z. `pos` is center, `size` is full XYZ extent. Six-digit colors only. Floor top Y=0. Max 200 objects; no textures, imported meshes, shadows, advanced lighting, network or sound. Geometry box/sphere only. `scatter` creates boxes, not realistic trees; positions deterministic, may overlap. AABB collision approximation, including for spheres. Add actual walls and objects with directives. Keep scenes small.
-
-| Directive | Meaning |
-|---|---|
-| `world 3d` | 3D mode. |
-| `sky #RRGGBB` | Background color; default #819eb8. |
-| `floor WIDTH DEPTH COLOR` | One solid floor centered at origin; dimensions 1–500. |
-| `box ID X,Y,Z SX,SY,SZ COLOR solid` | Rectangular object. Last token solid or ghost. Unique ASCII ID. |
-| `sphere ID X,Y,Z SX,SY,SZ COLOR ghost` | Sphere/ellipsoid, last token solid or ghost. |
-| `scatter PREFIX COUNT SPAN SX,SY,SZ COLOR` | 1–100 solid boxes, spread on square SPAN (2–200), auto IDs PREFIX0 etc. |
-| `player fps X,Y,Z SPEED` | First-person player, WASD, mouse look on click, space jump, Shift sprint. Speed 0.1–20, spawn center around Y=0.9 on floor. |
-| `pickup ID X,Y,Z SX,SY,SZ COLOR` | Non-solid collectible sphere, removed on proximity to player. |
-| `goal collect` | Win after collecting all pickups. Requires player and at least one pickup. |
-
-`lang` and `screen` also work in 3D. Do not use `theme`, `board` or `ui` in a world. Optional script can add custom HUD, entities and logic. Escape releases pointer lock. No declarative restart for 3D; reload page. WebGL with software fallback. The browser environment determines renderer availability.
-
-## 7. Custom logic: script extension
-
-The `script` marker ends the declarative portion. Use `state`, `fn`, `on`, `test` from LEGACY.md. Standard events execute before your handlers, so `on draw` can add overlays. Use `api.model` to read the active model and call its methods. Do not mutate internal fields unless you deliberately manage invariants yourself. Existing legacy API is unchanged except two extra drawing functions and negative circle radii are clamped to zero.
-
-- Alignment model: `board` flat row-major array (null/0/1), `w`, `h`, `turn` (0/1), `result` (null/0/1/"draw"), `score` [first,second,draw], `win` (indices), `mode`, `play(index)` returns boolean, `legal()` returns target indices, `reset()`, `bot()` plays second player if it's their turn. `find(boardArray)` returns winning indices or null.
-- Reveal model: `hidden`, `open`, `flags` flat boolean arrays, `w`, `h`, `started`, `result` null/"win"/"loss", `time`, `reveal(index)`, `flag(index)`, `number(index)`, `reset()`. Actions return boolean.
-- Fleet model: `own`, `enemy` flat ship ID arrays (0 water), `incoming`, `outgoing` shot booleans, `w`, `h`, `result` null/"win"/"loss", `fire(index)` returns boolean, `reset()`, `generate()` returns a new fleet.
-- World model: `kind`, `collected`, `total`, `result`; use `entity('$player')` for player and legacy 3D functions. No `reset()` on world model.
-- Index conversion: `i = y * w + x`; x = i % w; y = Math.floor(i / w).
-- Additional 2D drawing primitives: `round(x,y,w,h,radius,color)` and `ring(x,y,radius,color,width=1)`.
-
-For a custom game with no supported rule, omit the version line and use original grammar: `game`, `screen`, `mode`, `state`, `fn`, `on`, `test`. It is still supported by the same CLI. Full standard chess needs custom movement rules in this version; no built-in chess module. See LEGACY.md for primitives and scripting.
-
-## 8. Testing and submission
-
-The declarative system automatically tests essential rule invariants, independent of explicit `test` blocks. It does not certify everything about your game or visual design. You may add custom tests in the script section. Test browser interaction separately if possible. If no terminal is available, write the `.veld` source only and do not claim that it was run. Avoid rewriting the runtime, embedding raw HTML or inventing commands. Keep source short through reusable rule components, not by compressing many JS statements on one line.
+Axis-aligned 2D colliders; no rotated collider, slope, rigid-body dynamics, sprite imports, audio, multiplayer, mobile movement, vertical camera or native executable export. 3D and board systems carried over from 0.2, not rewritten. Built-in assets are simple procedural pixel graphics, not a full art library. No guarantees for arbitrary scripts or world settings. Source files with script sections are executable JS-like code; review or isolate untrusted files. Compiler is not a sandbox. AI generation time has not been benchmarked yet.
