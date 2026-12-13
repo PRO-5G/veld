@@ -1,0 +1,11 @@
+'use strict';
+const A=require('./arena3d'),assert=require('node:assert/strict');
+function run(c){let count=0;function check(name,fn){fn();count++;console.log('PASS '+name)}
+check('deterministic city',()=>assert.deepEqual(A.generate(c),A.generate(c)));
+check('props and actors safely spaced',()=>{let m=A.model(c);for(let i=0;i<m.props.length;i++){let o=m.props[i];assert(Math.abs(o.x)+o.w/2<=c.size/2&&Math.abs(o.z)+o.d/2<=c.size/2);for(let q of m.props.slice(i+1))assert(Math.abs(o.x-q.x)>=(o.w+q.w)/2||Math.abs(o.z-q.z)>=(o.d+q.d)/2)}for(let a of m.actors){for(let o of m.props)assert(A.dist(a,o)>=a.r+A.radius(o)-1e-8);for(let b of m.actors)if(a!==b)assert(A.dist(a,b)>=a.r+b.r-1e-8)}});
+check('fit checks and unique claim',()=>{let m=A.model({...c,city:0,props:[],collect:'fit'});m.start();let a=m.actors[0],o={x:a.x,z:a.z,w:a.r*3,d:1,h:1,owner:null,gone:false};assert(!m.claim(a,o));o.w=o.d=.1;assert(m.claim(a,o));let score=a.score;assert(!m.claim(a,o));assert.equal(a.score,score);assert(a.target>=a.r)});
+check('growth, animation and reset',()=>{let m=A.model({...c,city:0,props:[{id:'p',shape:'box',x:0,z:0,w:.2,h:.2,d:.2,color:'#ffffff'}],growth:1,bots:0});m.start();let a=m.actors[0],o=m.props[0];a.x=a.z=0;m.step(.01);assert(o.owner===0&&a.target>a.r);for(let i=0;i<60;i++)m.step(1/120);assert(o.gone&&a.r>c.start);m.start();assert(!m.props[0].gone&&m.props[0].owner===null&&m.actors[0].score===0)});
+check('round freezes all simulation',()=>{let m=A.model({...c,duration:5,bots:0});m.start();for(let i=0;i<605;i++)m.step(1/120,{right:true});assert.equal(m.phase,'over');let snapshot=JSON.stringify([m.time,m.actors,m.props]);m.update(1,{left:true});assert.equal(JSON.stringify([m.time,m.actors,m.props]),snapshot)});
+check('rival consumption once',()=>{let m=A.model({...c,city:0,props:[],bots:1,rivals:true});m.start();let [a,b]=m.actors;a.r=a.target=4;b.r=b.target=1;a.x=b.x=0;a.z=b.z=0;m.step(1/120);assert(!b.alive);let score=a.score;m.step(1/120);assert.equal(a.score,score)});
+check('bot moves to eligible target and scores',()=>{let m=A.model({...c,city:0,props:[{id:'p',shape:'box',x:0,z:0,w:.15,h:.15,d:.15,color:'#ffffff'}],bots:1,start:1.35,rivals:false,duration:120});m.start();let b=m.actors[1];for(let i=0;i<120*100&&!b.score;i++)m.step(1/120);assert(b.score>0)});
+return count}module.exports={run};

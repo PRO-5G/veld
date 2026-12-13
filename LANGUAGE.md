@@ -1,3 +1,7 @@
+# Veld 0.4 — language reference
+
+For new 3D arena games, read **ARENA.md**. For 2D simulation see below; for legacy 3D/board see BOARD.md; for custom events see LEGACY.md. All old headers still supported. The new arena currently has its own strict declarative grammar without scripts.
+
 # Veld 0.3 — quick reference
 
 AI-first declarative game language. Node.js 18+; no npm packages. Standalone HTML output. Do not read engine internals unless debugging the engine itself. Use only documented commands. Default to high-level declarations; use `script` only for unique behavior.
