@@ -1,3 +1,3 @@
-# Veld
+# Veld 0.1 Alpha
 
-AI-first experimental game language and runtime. Versions 0.1, 0.2 and 0.3.
+Experimental game language and runtime. See LANGUAGE.md for syntax and AI_TASK.md for the AI challenge. Node.js is required.
